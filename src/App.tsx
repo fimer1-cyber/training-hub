@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { ArrowLeft, ArrowRight, Dumbbell, Flame, ShieldCheck, Upload, LogOut, Pencil, Trash2, FileText, X, CheckCircle2 } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { ArrowLeft, ArrowRight, Dumbbell, ArrowDown, RotateCcw, ShieldCheck, Upload, LogOut, Pencil, Trash2, FileText, X, CheckCircle2 } from "lucide-react";
 import { supabase, ADMIN_EMAIL } from "./lib/supabase";
 
 type Intensity = "Лёгкая" | "Средняя" | "Высокая";
@@ -19,11 +19,15 @@ export default function App() {
   const [trainings, setTrainings] = useState<Training[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const selector = useRef<HTMLElement>(null);
+  const title = useRef<HTMLHeadingElement>(null);
+  const adminDialog = useRef<HTMLDialogElement>(null);
   const [adminOpen, setAdminOpen] = useState(false);
   const [userEmail, setUserEmail] = useState("");
   const [isAdmin, setIsAdmin] = useState(false);
   const [email, setEmail] = useState(ADMIN_EMAIL);
   const [password, setPassword] = useState("");
+  const [fileError, setFileError] = useState("");
   const [notice, setNotice] = useState("");
   const [editing, setEditing] = useState<Training | null>(null);
   const [form, setForm] = useState({ title: "", intensity: "Средняя" as Intensity, muscle_group: "Руки" as Muscle, goal: "", duration: "", description: "", status: "draft" as "draft" | "published" });
@@ -121,42 +125,158 @@ export default function App() {
 
   async function openFile(t: Training) {
     if (!supabase || !t.file_path) return;
+    setFileError("");
     const { data, error } = await supabase.storage.from("training-files").createSignedUrl(t.file_path, 300);
-    if (error || !data?.signedUrl) { setNotice("Не удалось открыть файл. Возможно, файл ещё не опубликован."); return; }
+    if (error || !data?.signedUrl) { setFileError("Не удалось открыть файл. Возможно, файл ещё не опубликован."); return; }
     window.open(data.signedUrl, "_blank", "noopener,noreferrer");
   }
 
-  function reset() { setIntensity(null); setMuscle(null); }
   const step = !intensity ? 0 : !muscle ? 1 : 2;
+  const previousStep = useRef(step);
+  const [direction, setDirection] = useState("forward");
+  const headings = ["Выбери интенсивность", "Выбери группу мышц", "Подходящие программы"];
+
+  useEffect(() => {
+    if (previousStep.current === step) return;
+    previousStep.current = step;
+    title.current?.focus({ preventScroll: true });
+    selector.current?.scrollIntoView({ block: "nearest" });
+  }, [step]);
+
+  function showSelector() {
+    title.current?.focus({ preventScroll: true });
+    selector.current?.scrollIntoView({ block: "start" });
+    if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      title.current?.animate([
+        { color: "var(--text)" },
+        { color: "var(--lime)", offset: .35 },
+        { color: "var(--text)" }
+      ], { duration: 850 });
+    }
+  }
+
+  useEffect(() => {
+    if (adminOpen) adminDialog.current?.showModal();
+  }, [adminOpen]);
+
+  function choose(level: Intensity | null, group: Muscle | null = null) {
+    const nextStep = !level ? 0 : !group ? 1 : 2;
+    setDirection(nextStep < step ? "back" : "forward");
+    setIntensity(level);
+    setMuscle(group);
+    setFileError("");
+  }
 
   return <div className="app-shell">
     <header className="topbar">
-      <a className="brand" href="#" onClick={e => { e.preventDefault(); reset(); }}><span className="brand-mark"><Dumbbell size={21}/></span><span>TRAINING<span className="brand-accent">HUB</span><small>ТВОЯ ТРЕНИРОВОЧНАЯ БИБЛИОТЕКА</small></span></a>
-      <div className="top-actions"><span className="live-dot"/> <span className="top-caption">ПЛАНИРУЙ. ТРЕНИРУЙСЯ. РАСТИ.</span><button className="admin-link" onClick={() => setAdminOpen(true)}><ShieldCheck size={16}/> Кабинет администратора</button></div>
+      <a className="brand" href="#" onClick={() => {
+        previousStep.current = 0;
+        choose(null);
+      }} aria-label="Training Hub, в начало">
+        <span className="brand-mark"><Dumbbell size={24} strokeWidth={2.6}/></span>
+        <span>TRAINING<span className="accent">HUB</span></span>
+      </a>
+      <button className="admin-link" onClick={() => setAdminOpen(true)} aria-label="Кабинет администратора">
+        <ShieldCheck size={18}/><span>Кабинет администратора</span>
+      </button>
     </header>
 
     <main>
       <section className="hero">
-        <div className="hero-copy"><div className="eyebrow"><span/> ТВОЙ ПЛАН НА СЕГОДНЯ</div><h1>СИЛА — ЭТО<br/><em>СИСТЕМА.</em></h1><p>Выбери параметры и найди тренировку, которая подходит под твой план.</p><div className="hero-meta"><span><Dumbbell size={15}/> ТРЕНИРОВКИ ПО ГРУППАМ МЫШЦ</span><span><Flame size={15}/> 3 УРОВНЯ ИНТЕНСИВНОСТИ</span></div></div>
-        <div className="hero-art"><div className="art-ring ring-one"/><div className="art-ring ring-two"/><div className="art-number">01<span>/03</span></div><div className="art-label">FOCUS<br/>ON PROGRESS</div><div className="art-bar"/></div>
+        <h1>Сила — это<br/><em>система.</em></h1>
+        <p>Подбери готовую тренировку по группе мышц и уровню нагрузки.</p>
+        <button className="start-button" onClick={showSelector}>
+          {step === 0 ? "Подобрать тренировку" : step === 1 ? "Продолжить подбор" : "К программам"}
+          <ArrowDown size={19} strokeWidth={2.5}/>
+        </button>
       </section>
 
-      <section className="selector-section">
-        <div className="section-heading"><div><div className="eyebrow">ПЕРСОНАЛЬНЫЙ ПОДБОР</div><h2>СОБЕРИ СВОЮ <em>ТРЕНИРОВКУ</em></h2></div><div className="step-count">ШАГ <b>{step + 1}</b> / 03</div></div>
-        <div className="steps"><span className={step >= 0 ? "active" : ""}/><span className={step >= 1 ? "active" : ""}/><span className={step >= 2 ? "active" : ""}/></div>
-        {step === 0 && <div className="choice-block"><div className="choice-title"><span>01</span><div><h3>Выбери интенсивность</h3><p>Начни с комфортного для себя уровня</p></div></div><div className="intensity-grid">{intensities.map((v, i) => <button key={v} className={`choice-card intensity-card ${intensity === v ? "selected" : ""}`} onClick={() => setIntensity(v)}><span className="card-index">0{i+1}</span><span className="choice-icon"><Flame size={24}/></span><strong>{v}</strong><small>{["Спокойный темп","Умеренная нагрузка","Повышенная нагрузка"][i]}</small><ArrowRight className="card-arrow" size={18}/></button>)}</div></div>}
-        {step === 1 && <div className="choice-block"><div className="choice-title"><span>02</span><div><h3>На какую группу мышц?</h3><p>Выбери направление тренировки</p></div></div><div className="muscle-grid">{muscles.map((v, i) => <button key={v} className="muscle-card" onClick={() => setMuscle(v)}><span className="muscle-index">0{i+1}</span><Dumbbell size={20}/><strong>{v}</strong><ArrowRight size={17}/></button>)}</div><button className="back-button" onClick={() => setIntensity(null)}><ArrowLeft size={16}/> Назад</button></div>}
-        {step === 2 && <div className="results-block"><div className="results-head"><div><div className="eyebrow">ПОДХОДЯЩИЕ ПРОГРАММЫ</div><h3>{muscle} <em>· {intensity?.toLowerCase() ?? ""}</em></h3></div><button className="back-button" onClick={reset}><ArrowLeft size={16}/> Начать заново</button></div>
-          {loading ? <div className="empty-state">Загружаем тренировки…</div> : error ? <div className="empty-state">{error}</div> : filtered.length === 0 ? <div className="empty-state"><Dumbbell size={28}/><strong>Пока нет опубликованных тренировок</strong><span>Попробуй другой выбор или загляни позже.</span></div> : <div className="training-grid">{filtered.map(t => <article className="training-card" key={t.id}><div className="training-card-top"><span className="training-tag">{t.intensity}</span>{t.duration && <span className="duration">{t.duration}</span>}</div><h4>{t.title}</h4>{t.goal && <p className="training-goal">{t.goal}</p>}{t.description && <p className="training-desc">{t.description}</p>}{t.file_name && <button className="file-button" onClick={() => void openFile(t)}><FileText size={17}/><span>{t.file_name}</span><ArrowRight size={16}/></button>}{isAdmin && <div className="admin-card-actions"><button onClick={() => editTraining(t)}><Pencil size={14}/> Изменить</button><button onClick={() => void deleteTraining(t)}><Trash2 size={14}/> Удалить</button></div>}</article>)}</div>}
-          <button className="back-button results-back" onClick={() => setMuscle(null)}><ArrowLeft size={16}/> Изменить группу мышц</button>
-        </div>}
+      <section ref={selector} className="selector-section" aria-labelledby="selector-title">
+        <div className="section-heading">
+          <h2 tabIndex={-1} ref={title} id="selector-title">{headings[step]}</h2>
+          <div className="progress">
+            <span>Шаг <b>{step + 1}</b> из 3</span>
+            <div className="track" aria-hidden="true">
+              {headings.map((label, index) => <span key={label} className={index <= step ? "filled" : ""}/>)}
+            </div>
+          </div>
+        </div>
+
+        <div key={step} className={"panel " + direction}>
+          {step === 0 && <div className="intensity-grid">
+            {intensities.map((level, index) => (
+              <button key={level} className="choice-card" onClick={() => choose(level)}>
+                <span className="bars" aria-hidden="true">
+                  {intensities.map((name, bar) => <span key={name} className={bar <= index ? "lit" : ""}/>)}
+                </span>
+                <span className="card-text">
+                  <strong>{level}</strong>
+                  <small>{["Спокойный темп", "Умеренная нагрузка", "Повышенная нагрузка"][index]}</small>
+                </span>
+                <span className="card-arrow"><ArrowRight size={20}/></span>
+              </button>
+            ))}
+          </div>}
+
+          {step > 0 && <div className="selection">
+            <button className="back-button" onClick={() => choose(step === 1 ? null : intensity)}>
+              <ArrowLeft size={17}/>{step === 1 ? "Назад" : "Изменить группу мышц"}
+            </button>
+            <span>{muscle && muscle + " · "}{intensity} интенсивность</span>
+            {step === 2 && <button className="back-button restart" onClick={() => choose(null)}>
+              <RotateCcw size={16}/>Начать заново
+            </button>}
+          </div>}
+
+          {step === 1 && <div className="muscle-grid">
+            {muscles.map(group => (
+              <button key={group} className="muscle-card" onClick={() => choose(intensity, group)}>
+                <Dumbbell size={20}/><strong>{group}</strong><ArrowRight size={18}/>
+              </button>
+            ))}
+          </div>}
+
+          {step === 2 && <div className="results-block" aria-live="polite">
+            {fileError && <p className="notice error">{fileError}</p>}
+            {loading ? <div className="empty-state">Загружаем тренировки…</div>
+              : error ? <div className="empty-state">{error}</div>
+              : filtered.length === 0 ? <div className="empty-state">
+                <Dumbbell size={28}/><strong>Пока нет опубликованных тренировок</strong>
+                <span>Попробуй выбрать другую группу мышц или интенсивность.</span>
+              </div>
+              : <div className="training-grid">
+                {filtered.map(t => <article className="training-card" key={t.id}>
+                  <div className="training-card-top">
+                    <span className="training-tag">{t.intensity}</span>
+                    {t.duration && <span>{t.duration}</span>}
+                  </div>
+                  <h3>{t.title}</h3>
+                  {t.goal && <p>{t.goal}</p>}
+                  {t.description && <p>{t.description}</p>}
+                  {t.file_name && <button className="file-button" onClick={() => void openFile(t)}>
+                    <FileText size={18}/><span>{t.file_name}</span><ArrowRight size={18}/>
+                  </button>}
+                  {isAdmin && <div className="admin-card-actions">
+                    <button onClick={() => { editTraining(t); setAdminOpen(true); }}><Pencil size={14}/> Изменить</button>
+                    <button onClick={() => void deleteTraining(t)}><Trash2 size={14}/> Удалить</button>
+                  </div>}
+                </article>)}
+              </div>}
+          </div>}
+        </div>
       </section>
-      <section className="bottom-strip"><span>01 / CHOOSE YOUR LEVEL</span><span>02 / PICK YOUR FOCUS</span><span>03 / START TRAINING</span></section>
     </main>
-    <footer><span>© 2026 TRAINING HUB</span><span>СОЗДАНО ДЛЯ ТВОЕГО ПРОГРЕССА</span></footer>
+    <footer>© 2026 Training Hub</footer>
 
-    {adminOpen && <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) setAdminOpen(false); }}><section className="admin-modal"><div className="modal-head"><div><div className="eyebrow">TRAINING HUB / ADMIN</div><h3>Кабинет <em>администратора</em></h3></div><button className="icon-button" onClick={() => setAdminOpen(false)}><X/></button></div>
+    {adminOpen && <dialog ref={adminDialog} aria-label="Кабинет администратора" className="modal-backdrop"
+      onCancel={() => setAdminOpen(false)}
+      onMouseDown={e => { if (e.target === e.currentTarget) setAdminOpen(false); }}>
+      <section className="admin-modal">
+        <div className="modal-head">
+          <h3>Кабинет <em>администратора</em></h3>
+          <button className="icon-button" aria-label="Закрыть" onClick={() => setAdminOpen(false)}><X/></button>
+        </div>
       {!configured ? <p className="notice error">Не настроено подключение Supabase. Добавьте переменные окружения VITE_SUPABASE_URL и VITE_SUPABASE_ANON_KEY.</p> : !isAdmin ? <div className="login-panel"><p>Войти можно только с адреса администратора.</p><label>Электронная почта<input value={email} onChange={e => setEmail(e.target.value)} type="email" autoComplete="username"/></label><label>Пароль<input value={password} onChange={e => setPassword(e.target.value)} type="password" autoComplete="current-password" minLength={8} required/></label><button className="primary-button" onClick={() => void sendLogin()}>Войти <ArrowRight size={16}/></button>{notice && <p className="notice">{notice}</p>}</div> : <div className="admin-content"><div className="admin-session"><span><CheckCircle2 size={16}/> {userEmail}</span><button onClick={() => void logout()}><LogOut size={15}/> Выйти</button></div><form className="training-form" onSubmit={saveTraining}><h4>{editing ? "Редактировать тренировку" : "Добавить тренировку"}</h4><label>Название<input required value={form.title} onChange={e => setForm({...form, title:e.target.value})} placeholder="Например, Силовая тренировка"/></label><div className="form-row"><label>Интенсивность<select value={form.intensity} onChange={e => setForm({...form, intensity:e.target.value as Intensity})}>{intensities.map(v => <option key={v}>{v}</option>)}</select></label><label>Группа мышц<select value={form.muscle_group} onChange={e => setForm({...form, muscle_group:e.target.value as Muscle})}>{muscles.map(v => <option key={v}>{v}</option>)}</select></label></div><div className="form-row"><label>Цель<input value={form.goal} onChange={e => setForm({...form, goal:e.target.value})} placeholder="Например, общая физическая подготовка"/></label><label>Длительность<input value={form.duration} onChange={e => setForm({...form, duration:e.target.value})} placeholder="Например, 30 минут"/></label></div><label>Описание<textarea rows={3} value={form.description} onChange={e => setForm({...form, description:e.target.value})} placeholder="Краткое описание тренировки"/></label><label className="upload-field"><Upload size={19}/><span>{file ? file.name : editing?.file_name ?? "Загрузить файл (PDF, таблица, TXT и др.)"}</span><input type="file" accept=".pdf,.csv,.xlsx,.xls,.txt,.doc,.docx" onChange={e => setFile(e.target.files?.[0] ?? null)}/></label><label>Публикация<select value={form.status} onChange={e => setForm({...form, status:e.target.value as "draft"|"published"})}><option value="draft">Черновик — виден только администратору</option><option value="published">Опубликовано — видно посетителям</option></select></label><div className="form-actions"><button type="button" className="back-button" onClick={startNew}>Сбросить</button><button className="primary-button" disabled={saving}>{saving ? "Сохраняем…" : editing ? "Сохранить изменения" : "Добавить тренировку"} <ArrowRight size={16}/></button></div>{notice && <p className="notice">{notice}</p>}</form><div className="admin-list"><h4>Тренировки</h4>{trainings.length === 0 ? <p>Пока тренировок нет.</p> : trainings.map(t => <div className="admin-list-row" key={t.id}><span>{t.title}<small>{t.intensity} · {t.muscle_group}</small></span><button onClick={() => editTraining(t)} aria-label="Изменить"><Pencil size={15}/></button><button onClick={() => void deleteTraining(t)} aria-label="Удалить"><Trash2 size={15}/></button></div>)}</div></div>}
-    </section></div>}
+    </section></dialog>}
   </div>;
 }
