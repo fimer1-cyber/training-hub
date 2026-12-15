@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { ArrowLeft, ArrowRight, Dumbbell, ArrowDown, RotateCcw, ShieldCheck, Upload, LogOut, Pencil, Trash2, FileText, X, CheckCircle2 } from "lucide-react";
 import { supabase, ADMIN_EMAIL } from "./lib/supabase";
+import WorkoutTable from "./WorkoutTable";
 
 type Intensity = "Лёгкая" | "Средняя" | "Высокая";
 type Muscle = "Руки" | "Ноги" | "Спина" | "Плечи" | "Грудь" | "Грудь + спина" | "Руки + плечи";
@@ -140,7 +141,7 @@ export default function App() {
     if (previousStep.current === step) return;
     previousStep.current = step;
     title.current?.focus({ preventScroll: true });
-    selector.current?.scrollIntoView({ block: "nearest" });
+    selector.current?.scrollIntoView({ block: step === 2 ? "start" : "nearest" });
   }, [step]);
 
   function showSelector() {
@@ -219,8 +220,9 @@ export default function App() {
           </div>}
 
           {step > 0 && <div className="selection">
-            <button className="back-button" onClick={() => choose(step === 1 ? null : intensity)}>
-              <ArrowLeft size={17}/>{step === 1 ? "Назад" : "Изменить группу мышц"}
+            <button className="back-button" onClick={() => choose(step === 1 ? null : intensity)}
+              aria-label={step === 1 ? "Назад" : "Изменить группу мышц"}>
+              <ArrowLeft size={17}/>Назад
             </button>
             <span>{muscle && muscle + " · "}{intensity} интенсивность</span>
             {step === 2 && <button className="back-button restart" onClick={() => choose(null)}>
@@ -246,16 +248,18 @@ export default function App() {
               </div>
               : <div className="training-grid">
                 {filtered.map(t => <article className="training-card" key={t.id}>
-                  <div className="training-card-top">
-                    <span className="training-tag">{t.intensity}</span>
-                    {t.duration && <span>{t.duration}</span>}
-                  </div>
+                  {t.duration && <span className="training-tag">{t.duration}</span>}
                   <h3>{t.title}</h3>
                   {t.goal && <p>{t.goal}</p>}
                   {t.description && <p>{t.description}</p>}
-                  {t.file_name && <button className="file-button" onClick={() => void openFile(t)}>
-                    <FileText size={18}/><span>{t.file_name}</span><ArrowRight size={18}/>
-                  </button>}
+                  {t.file_path && /\.(xlsx?|csv)$/i.test(t.file_name || t.file_path)
+                    ? <WorkoutTable key={t.file_path} path={t.file_path} title={t.title}
+                        fallback={<button className="file-button" onClick={() => void openFile(t)}>
+                          <FileText size={18}/>Открыть файл
+                        </button>}/>
+                    : t.file_name && <button className="file-button" onClick={() => void openFile(t)}>
+                        <FileText size={18}/><span>{t.file_name}</span><ArrowRight size={18}/>
+                      </button>}
                   {isAdmin && <div className="admin-card-actions">
                     <button onClick={() => { editTraining(t); setAdminOpen(true); }}><Pencil size={14}/> Изменить</button>
                     <button onClick={() => void deleteTraining(t)}><Trash2 size={14}/> Удалить</button>

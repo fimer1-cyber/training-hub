@@ -34,7 +34,7 @@ svg { flex-shrink: 0; transition: transform .3s var(--ease); }
 ::selection { color: var(--bg); background: var(--lime); }
 .accent, em { color: var(--lime); }
 .app-shell { width: min(89%, 1280px); margin: auto; }
-.topbar, .section-heading, .training-card-top, .modal-head, .form-actions, .admin-session {
+.topbar, .section-heading, .modal-head, .form-actions, .admin-session {
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -210,13 +210,56 @@ h2:focus { outline: none; }
 .restart { margin-left: auto; }
 .muscle-card { font-size: 15px; padding: 22px 18px; }
 .muscle-card svg:last-child { margin-left: auto; }
-.training-grid { grid-template-columns: repeat(auto-fit,minmax(min(100%,340px),1fr)); }
-.training-card { overflow-wrap: anywhere; display: flex; flex-direction: column; }
-.training-card-top { color: var(--muted); font-size: 14px; }
+.training-grid { grid-template-columns: minmax(0,1fr); }
+.training-card { overflow-wrap: anywhere; display: flex; flex-direction: column; min-width: 0; }
+.selector-section:has(.preview-loading, .workout-sheet) { min-height: 100svh; }
 .training-tag { color: var(--lime); font-weight: 700; }
-.training-card h3 { margin: 16px 0 5px; font-size: 22px; letter-spacing: -.025em; }
+.training-card h3 { margin: 0 0 5px; font-size: 22px; letter-spacing: -.025em; }
+.training-tag + h3 { margin-top: 16px; }
 .training-card p { color: #bbc0be; font-size: 15px; line-height: 1.55; margin: 4px 0; }
 .training-card p:last-of-type { margin-bottom: 22px; }
+.preview-loading { color: var(--muted); padding: 18px 0; }
+.preview-error { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.preview-error p { width: 100%; }
+.workout-sheet { margin-top: 12px; }
+.workout-sheet + .workout-sheet { margin-top: 28px; }
+.workout-table {
+  width: 100%;
+  border-spacing: 0;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow: hidden;
+  background: #101213;
+  font-size: 15px;
+  line-height: 1.5;
+  text-align: left;
+  white-space: pre-line;
+}
+.workout-table th, .workout-table td { padding: 16px 20px; }
+.workout-table thead {
+  background: #23291e;
+  color: var(--lime);
+  font-size: 14px;
+}
+.workout-table thead th::first-letter,
+.workout-table tbody th span:last-child::first-letter,
+.cell-label::first-letter { text-transform: uppercase; }
+.workout-table tbody th {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  font-weight: 600;
+}
+.exercise-index { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.workout-table tbody tr + tr > * { border-top: 1px solid var(--line); }
+.workout-table td { color: #c8cdca; }
+.workout-table td:last-child {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+.workout-table tbody tr:hover { background: #ffffff05; }
+.cell-label { display: none; }
 .file-button { align-self: flex-start; max-width: 100%; margin-top: auto; }
 .file-button span, .upload-field span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .empty-state {
@@ -344,6 +387,39 @@ footer { border-top: 1px solid var(--line); padding: 23px 0; color: var(--muted)
   .hero p { max-width: 48%; }
 }
 @media (max-width: 760px) {
+  .training-card { padding: 16px; }
+  .training-card h3 { font-size: 19px; }
+  .training-card p { font-size: 14px; }
+  .training-card p:last-of-type { margin-bottom: 12px; }
+  .workout-table, .workout-table tbody { display: block; }
+  .workout-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .workout-table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(105px,1fr) 1.22fr;
+    padding: 16px;
+    gap: 12px;
+  }
+  .workout-table tbody tr + tr { border-top: 1px solid var(--line); }
+  .workout-table tbody tr + tr > * { border: 0; }
+  .workout-table tbody th { grid-column: 1 / -1; gap: 9px; }
+  .exercise-index { color: var(--lime); }
+  .workout-table th, .workout-table td { padding: 0; }
+  .workout-table td { display: flex; flex-direction: column; font-size: 14px; }
+  .cell-label {
+    display: block;
+    flex: 1;
+    margin-bottom: 4px;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.35;
+  }
   .topbar { min-height: 72px; }
   .brand { font-size: 19px; gap: 8px; }
   .brand-mark { width: 36px; height: 36px; }
@@ -385,7 +461,8 @@ footer { border-top: 1px solid var(--line); padding: 23px 0; color: var(--muted)
 }
 @media (max-width: 375px) {
   .choice-card { gap: 10px; padding: 15px 12px; }
-  .restart { margin-left: 0; }
+  .workout-table tbody tr { padding: 14px 10px; gap: 8px; }
+  .cell-label { font-size: 11px; }
 }
 @media (prefers-reduced-motion: reduce) {
   :root { scroll-behavior: auto; }
